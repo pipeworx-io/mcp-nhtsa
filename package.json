@@ -1,7 +1,7 @@
 {
   "name": "@pipeworx/mcp-nhtsa",
-  "version": "0.3.2",
-  "description": "Unofficial NHTSA MCP — wraps the NHTSA vPIC (Vehicle Product Information Catalog) API (free, no auth), NHTSA's Fatality Analysis Reporting System (FARS) fatal-crash data, and fueleconomy.gov vehicle MPG (fleet #2972).",
+  "version": "0.3.3",
+  "description": "Unofficial NHTSA MCP — wraps the NHTSA vPIC (Vehicle Product Information Catalog) API (free, no auth), NHTSA's Fatality Analysis Reporting System (FARS) fatal-crash data, and fueleconomy.gov vehicle MPG.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -27,7 +27,7 @@
     "mode": "gateway",
     "slug": "nhtsa",
     "gatewaySlug": "nhtsa",
-    "sourceHash": "v1-6e55b3f2f14e5ae79b7421b1e42d7f569653af8b9695c8ed2939c37f792651dc",
-    "sourceCommit": "6e7ae693219a515a7ee6dd88d02390ab290fbad3"
+    "sourceHash": "v1-15ba5bd6933396e9ac6daa96dbfae4588777da76b1f790d60d3912c08c91caba",
+    "sourceCommit": "d01242f5ef0fafe3d62f0ea91722f92d9e440678"
   }
 }

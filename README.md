@@ -1,8 +1,8 @@
 # NHTSA — National Highway Traffic Safety Administration
 
-The U.S. Department of Transportation's NHTSA. Vehicle recalls, complaints, investigations, crash test ratings (NCAP), safety standards, VIN decoder, fatal-crash statistics (FARS), and fuel-economy ratings. The authoritative source for "is this car safe?" and "how much gas does it use?" Free, no auth.
+The U.S. Department of Transportation's NHTSA. Vehicle recalls, complaints, investigations, crash test ratings (NCAP), safety standards, VIN decoder and the wider vehicle product catalog (vPIC), fatal-crash statistics (FARS), and fuel-economy ratings. The authoritative source for "is this car safe?" and "how much gas does it use?" Free, no auth.
 
-Part of [Pipeworx](https://pipeworx.io) — an MCP gateway connecting AI agents to 2007+ live data sources. This is an independent, unofficial integration — not affiliated with, endorsed by, or published by the upstream provider.
+Part of [Pipeworx](https://pipeworx.io) — an MCP gateway connecting AI agents to 6458+ live data sources. This is an independent, unofficial integration — not affiliated with, endorsed by, or published by the upstream provider.
 
 ## Why this matters for AI agents
 
@@ -47,6 +47,27 @@ NHTSA's live crash-query API returned an Akamai 403 to every probe tried on 2026
 
 `fuel_economy_mpg` and `fuel_economy_models` call the DOE/EPA fueleconomy.gov vehicle data service live, per request — it's a keyless REST API with no bulk download, so there is nothing to copy. A model year + make can have several engine/transmission/drivetrain *variants* under one model string (e.g. several Camry trims); `fuel_economy_mpg` returns up to 5. Pass the model string exactly as fueleconomy.gov lists it — `fuel_economy_models` shows the valid strings for a year + make when unsure.
 
+## Vehicle Product Information Catalog (vPIC) tools
+
+The `vpic_*` tools cover the rest of NHTSA's Vehicle Product Information Catalog, the registry behind the VIN decoder. Keyless, public, proxied live; every answer carries the publisher and dataset in `source`. `decode_vin` is unchanged (it keeps its original output); `get_makes` and `get_models` still do the plain make list and make-plus-year list.
+
+| Group | Tools |
+|---|---|
+| VIN decoding | `vpic_decode_vin_values` (one VIN, flat), `vpic_decode_vin_batch` (up to 50 VINs per call), `vpic_decode_wmi` (VIN prefix), `vpic_wmis_for_manufacturer` |
+| Manufacturers and makes | `vpic_manufacturers` (paged, 100 per page), `vpic_manufacturer_details`, `vpic_make_for_manufacturer`, `vpic_makes_for_vehicle_type`, `vpic_vehicle_types_for_make` |
+| Models | `vpic_models` (by make name or id, optional model year and vehicle type) |
+| Equipment and Canada | `vpic_equipment_plant_codes` (DOT plant codes for tires, brake hoses, glazing, retreads), `vpic_canadian_specs` |
+| Decoder reference | `vpic_variable_list`, `vpic_variable_values` |
+| Filings | `vpic_parts` (Part 565 manufacturer filings by date range, 1000 per page) |
+
+How answers read:
+
+- **`found:false` is an answer, not a failure.** An empty vPIC result set returns `found:false`, `reason:"no_match"` and a message saying what to try; an HTTP error or an unexpected body throws.
+- **A VIN decode can succeed and still be weak.** `decoded_cleanly` is true only when vPIC reports error code 0. Codes such as 8 (no detailed data) or 12 (model year does not match the 10th VIN position) come back in `error_codes` and `error_text`. Test VINs that look valid often decode with code 8.
+- **`count` is vPIC's total, `returned` is what you got.** `limit` (default 500, max 2000; `vpic_parts` defaults to 1000) cuts long lists and sets `truncated`.
+- **Freshness.** Catalog tools are cached for a day, `vpic_parts` for an hour; vPIC itself is updated by NHTSA continuously and carries no per-row as-of date.
+- **Canadian specs are sparse.** Many year/make/model combinations return `found:false`.
+
 ## Common pitfalls
 
 - **Recall vs. investigation vs. complaint.** Different severity levels: complaints (raw consumer reports), investigations (NHTSA-opened formal review), recalls (manufacturer-required fix). Don't conflate. Investigations sometimes lead to recalls but often don't.
@@ -76,19 +97,16 @@ Add to your MCP client (Claude Desktop, Cursor, Windsurf, etc.):
 ### What this endpoint actually serves
 
 `tools/list` at `https://gateway.pipeworx.io/nhtsa/mcp` returns the tools in the table
-above **plus the shared Pipeworx meta-tools** — `ask_pipeworx`,
-`discover_tools`, `search_within`, `remember`/`recall` and the rest of the
-gateway-wide set. So the tool count you see is larger than this table: a
-single-pack endpoint currently lists roughly 30 shared tools alongside the
-pack's own. The connection's `initialize` response states its exact scope, and
-is the authoritative answer for a given day.
+above **plus five Pipeworx tools**: `ask_pipeworx`, `discover_tools`, `ask_pipeworx_grounded`, `company_register_search` and `company_facts`.
+`ask_pipeworx` answers a question this pack does not cover by routing across the
+whole catalog, without adding a second MCP server.
 
-This is deliberate, not multiplexing by accident. The meta-tools are what let a
-scoped connection answer a question this pack does not cover — via
-`ask_pipeworx`, which routes across the whole catalog — without you adding a
-second MCP server. There is currently no way to mount a pack endpoint without
-them; if the extra schemas cost you more context than the routing is worth,
-connect to the full gateway once rather than to several pack endpoints.
+Add an option to the same URL:
+
+- `https://gateway.pipeworx.io/nhtsa/mcp?meta=1` lists this pack's tools plus **up to 49 shared Pipeworx tools** (49 when this README was
+generated; a connection without an account lists fewer, and its own `tools/list` is the
+exact answer on any given day).
+- `https://gateway.pipeworx.io/nhtsa/mcp?meta=0` lists this pack's tools alone.
 
 Or connect to the full Pipeworx gateway to get every pack's tools listed
 directly, instead of just this one's:
@@ -103,9 +121,9 @@ directly, instead of just this one's:
 }
 ```
 
-Both URLs reach the same gateway and the same 2007+ data sources. The
+Both URLs reach the same gateway and the same 6458+ data sources. The
 only difference is which pack's tools are listed **directly**; `ask_pipeworx`
-reaches all of them from either one.
+reaches all of them from either one (it is not listed on a `?meta=0` connection).
 
 ## No MCP client? Call it over HTTP
 
